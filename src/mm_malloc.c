@@ -88,10 +88,36 @@ void *my_malloc(size_t size) {
     return (block + 1); 
 }
 
+struct block_meta *get_block_ptr(void *ptr)
+{
+    return (struct block_meta *)ptr - 1;// - 1 para obtener los metadatos del bloque
+};
+
+
 void my_free(void *ptr) {
     // TODO: Marcar el bloque como libre.
     // TODO: Fusionar bloques adyacentes (Coalescing).
-    (void)ptr; // Para evitar warnings de variable no usada
+    if(!ptr) {
+        return;
+    }
+    struct block_meta *block_ptr = get_block_ptr(ptr); 
+    assert(block_ptr->free == 0);
+    assert(block_ptr->magic == 0x77777777 || block_ptr->magic == 0x12345678);
+    block_ptr->free = 1;
+    block_ptr->magic = 0x55555555;
+
+    //fusiona los bloques adyacentes libres
+    struct block_meta *current = base;
+    while (current && current->next) {
+        if (current->free && current->next->free) {
+            //l bloque actual "se come" al siguiente
+            current->size += META_SIZE + current->next->size;
+            //uso el siguiente del siguiente para asegurarme de enlazar todos los bloques que puedan estar libres
+            current->next = current->next->next;
+        } else {
+            current = current->next;
+        }
+    }
 }
 
 void *my_calloc(size_t nmemb, size_t size) {
