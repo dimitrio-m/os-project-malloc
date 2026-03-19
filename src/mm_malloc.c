@@ -17,17 +17,17 @@ void *my_malloc(size_t size) {
         block->free = 0;
         block->next = NULL;
 
-        base = block;
+        base = (void*)(block);
 
-        return (void*)block + 1; // puntero base es un void, block un block_meta, debemos castearlo como void
+        return (void*)(block + 1); // puntero base es un void, block un block_meta, debemos castearlo como void
     }
 
-    block_meta *block = base;
+    block_meta *block = (block_meta*)base;
     block_meta *last = block;
     while (block != NULL) {
         if (block->free == 1 && block->size >= size) {
             block->free = 0; 
-            return (void*)block + 1; 
+            return (void*)(block + 1); 
         } else {
             last = block;
             block = block->next;
@@ -46,15 +46,14 @@ void *my_malloc(size_t size) {
     block->next = NULL;
     last->next = block;
 
-    return (void*)block + 1; 
+    return (void*)(block + 1); 
 }
 
 void my_free(void *ptr) {
-    // TODO: Marcar el bloque como libre.
     if (ptr == NULL) {
         return;
     }
-    
+    // Cambio con respecto al return de la funcion anterior
     block_meta *block = (block_meta*)ptr - 1; // como devuelvo una cabecera, debo traer esta y volcerlo un block_data ademas de irme uno hacia atras para manejar el bloque que es.
     block->free = 1;
 
@@ -66,7 +65,6 @@ void my_free(void *ptr) {
 }
 
 void *my_calloc(size_t nmemb, size_t size) {
-    // TODO: Usar my_malloc y luego memset a 0.
     size_t tam = nmemb*size;
 
     size_t *block = my_malloc(tam);
@@ -82,7 +80,6 @@ void *my_calloc(size_t nmemb, size_t size) {
 }
 
 void *my_realloc(void *ptr, size_t size) {
-    // TODO: Redimensionar el bloque o moverlo a uno nuevo.
     if (size == 0) {
         my_free(ptr);
         return NULL;
