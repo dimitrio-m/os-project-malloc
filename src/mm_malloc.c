@@ -33,10 +33,12 @@ void *my_malloc(size_t size) {
                 if(actual->size > (adjustment + META_SIZE + 8)) {
                     //Tamaño del bloque nuevo 
                     size_t new_size = actual->size - (adjustment + META_SIZE);
+                    //Se convierte a char* para que la suma sea en bytes
                     char *direction = (char*)actual;
                     //Guardar el tamaño del bloque actual
                     actual->size = adjustment;
                     //Crear el nuevo bloque y asignarle sus valores (libre, su nuevo tamaño, su nuevo puntero a la siguiente posición)
+                    //Se ubica la nueva cabecera tras los datos del bloque actual
                     block_meta *part = (block_meta*)(direction + META_SIZE + adjustment);
                     part->free = 1;
                     part->magic = 0x12345678;
@@ -67,12 +69,15 @@ void *my_malloc(size_t size) {
     //Si es el primer elemento 
     if(base == NULL) {
         base = actual;
+        //Retorna la dirección justo después de la cabecera
+        //La aritmética de punteros suma sizeof(block_meta) automáticamente
         return base + 1;
     }
     //Si ya habían elementos en la lista
     if(last != NULL) {
         last->next = actual;
     }
+    //Retorna los datos del usuario
     return actual + 1; 
 }
 
@@ -86,6 +91,7 @@ void my_free(void *ptr) {
     }
 
     //Para recuperar la información de la cabecera (del heap)
+    //Al restar 1 a un puntero de tipo block_meta*, se retroceden META_SIZE bytes.
     block_meta *actual = (block_meta*)ptr-1;
     //Validación del número mágico
     if(actual->magic != 0x12345678) {
@@ -184,8 +190,10 @@ void *my_realloc(void *ptr, size_t size) {
         size_t new_size = aux->size - adjustment;
         //Si cuenta con el tamaño necesario
         if(new_size >= (META_SIZE + 8)) {
+            //Se convierte a char* para que la suma sea en bytes
             char *direction = (char*)aux;
             //Nuevo bloque con el tamaño sobrante
+            //Se ubica la nueva cabecera tras los datos del bloque actual
             block_meta *part = (block_meta*)(direction + META_SIZE + adjustment);
             part->free = 1;
             part->magic = 0x12345678;
