@@ -18,7 +18,7 @@ void *my_malloc(size_t size) {
     //Alineación a 8 bytes
     size_t adjustment = (size + 7) & ~7;
     //Para no perder el inicio
-    block_meta *actual = base;
+    block_meta *actual = (block_meta*)base;
     block_meta *last = actual;
 
     if(base != NULL) {
@@ -102,6 +102,7 @@ void my_free(void *ptr) {
     actual->magic = 0x12345678;
 
     //Fusionar bloques (por si hay más de 1 bloque libre)
+    //Fusión hacia adelante
     while(aux != NULL && aux->free == 1) {
         new_size += (aux->size + META_SIZE);
 
@@ -112,6 +113,24 @@ void my_free(void *ptr) {
         actual->next = aux;
     }
     actual->size = new_size;
+
+    //Bloque base
+    block_meta *prev_block = (block_meta*)base;
+        
+    //Fusión con el bloque anterior (si está libre)
+    while(prev_block != NULL && prev_block->next != actual) {
+        //Se guarda el bloque previo del actual
+        prev_block = prev_block->next;
+    }
+    //Si el bloque previo no es nulo y está libre se fusionan
+    if(prev_block != NULL && prev_block->next == actual && prev_block->free == 1 && prev_block->magic == 0x12345678)
+    {
+        prev_block->size += actual->size + META_SIZE;
+        actual->magic = 0;
+        actual->size = 0;
+
+        prev_block->next = actual->next;
+    }
 }
 
 void *my_calloc(size_t nmemb, size_t size) {
