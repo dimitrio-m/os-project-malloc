@@ -1,7 +1,7 @@
 #include <unistd.h> // Para sbrk
 #include "../include/mm_malloc.h"
 #include <stdint.h> // Para SIZE_MAX
-#include <string.h> // Para memset
+#include <string.h> // Para memset y memcpy
 
 // Inicio de la lista enlazada del heap
 void *base = NULL;
@@ -137,4 +137,60 @@ void *my_calloc(size_t nmemb, size_t size) {
 
 void *my_realloc(void *ptr, size_t size) {
     // TODO: Redimensionar el bloque o moverlo a uno nuevo.
+
+    //Si ptr es NULL se comporta como my_malloc
+    if(ptr == NULL) {
+        return my_malloc(size);
+    }
+
+    //Si ptr no es NULL y el tamaño es cero, se comporta como my_free
+    if(size == 0 && ptr != NULL) {
+        my_free(ptr);
+        return NULL;
+    }
+
+    //Recuperar los metadatos
+    block_meta *aux = (block_meta*)ptr-1;
+    //Valida el número mágico
+    if(aux->magic != 0x12345678) {
+        return NULL;
+    }
+
+    //Alineación a 8 bytes
+    size_t adjustment = (size + 7) & ~7;
+
+    //Si el tamaño es menor 
+    if(adjustment <= aux->size) {
+        //Se calcula el sobrante para dividir el bloque
+        size_t new_size = aux->size - adjustment;
+        //Si cuenta con el tamaño necesario
+        if(new_size >= (META_SIZE + 8)) {
+            char *direction = (char*)aux;
+            //Nuevo bloque con el tamaño sobrante
+            block_meta *part = (block_meta*)(direction + META_SIZE + adjustment);
+            part->free = 1;
+            part->magic = 0x12345678;
+            part->size = new_size - META_SIZE;
+
+            aux->size = adjustment;
+
+            part->next = aux->next;
+            aux->next = part;
+        }
+        //Se retorna el mismo puntero
+        return ptr;
+    }
+
+    //Si es mayor, se asigna un bloque nuevo y se copian los datos (memcpy)
+    //Se solcita memoria con my_malloc
+    void *save = my_malloc(size);
+    if(save == NULL) {
+        return NULL;
+    }
+    //Se copian los datos en el bloque nuevo
+    memcpy(save, ptr, aux->size);
+    //Se libera el bloque viejo
+    my_free(ptr);
+
+    return save;
 }
