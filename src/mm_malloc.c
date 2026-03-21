@@ -6,7 +6,7 @@ void *base = NULL;
 
 void *my_malloc(size_t size) {
     // TODO: Implementar First-Fit o Best-Fit
-    // 1. Verificar si hay un bloque libre del tamaño adecuado.
+    // Caso base
     if (base == NULL) {
         size_t tam = size + META_SIZE;
         
@@ -16,12 +16,14 @@ void *my_malloc(size_t size) {
         block->size = size; 
         block->free = 0;
         block->next = NULL;
+        block->prev = NULL;
 
         base = (void*)(block);
 
         return (void*)(block + 1); // puntero base es un void, block un block_meta, debemos castearlo como void
     }
 
+    // 1. Verificar si hay un bloque libre del tamaño adecuado.
     block_meta *block = (block_meta*)base;
     block_meta *last = block;
     while (block != NULL) {
@@ -35,8 +37,6 @@ void *my_malloc(size_t size) {
     }
     
     // 2. Si no, pedir espacio al OS con sbrk().
-    block = last->next;
-
     size_t tam = size + META_SIZE;
     block = sbrk(tam);
     if (block == (void*)-1) return NULL;
@@ -44,6 +44,7 @@ void *my_malloc(size_t size) {
     block->size = size; 
     block->free = 0;
     block->next = NULL;
+    block->prev = last;
     last->next = block;
 
     return (void*)(block + 1); 
@@ -58,21 +59,31 @@ void my_free(void *ptr) {
     block->free = 1;
 
     // TODO: Fusionar bloques adyacentes (Coalescing).
+    // Usamos while para juntar todos los bloques posibles, el actual absorbe al de la derecha
     while (block->next != NULL && block->next->free == 1) {
         block->size += block->next->size + META_SIZE;
         block->next = block->next->next;
+        if (block->next != NULL) block->next->prev = block;
+    }
+
+    // El anterior absorbe al actual
+    while (block->prev != NULL && block->prev->free == 1) {
+        block->prev->size += block->size + META_SIZE;
+        block->prev->next = block->next;
+        if (block->next != NULL) block->next->prev = block->prev;
+        block = block->prev;
     }
 }
 
 void *my_calloc(size_t nmemb, size_t size) {
-    size_t tam = nmemb*size;
+    size_t tam = nmemb*size; // Tamaño total de la memoria
 
     size_t *block = my_malloc(tam);
     if (block == NULL) return NULL;
 
     char* temp = (char*) block; // char = 1 byte, puedo iterar 1 byte no un void*
 
-    for (size_t i = 0; i < tam; ++i) { // Pueden quedar datos basura
+    for (size_t i = 0; i < tam; ++i) { // Pueden quedar datos basura, hay que inicializar en 0
         temp[i] = 0;
     }
     
@@ -115,6 +126,8 @@ void *my_realloc(void *ptr, size_t size) {
             r_block->size = rest - META_SIZE;
             r_block->free = 1;
             r_block->next = block->next;
+            if (r_block->next != NULL) r_block->next->prev = r_block; //Evitar punteros al aire
+            r_block->prev = block; // Enlazamos con prev
             block->next = r_block;
 
             return ptr;
