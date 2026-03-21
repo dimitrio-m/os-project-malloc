@@ -83,6 +83,42 @@ void *my_malloc(size_t size) {
 void my_free(void *ptr) {
     // TODO: Marcar el bloque como libre.
     // TODO: Fusionar bloques adyacentes (Coalescing).
+
+    //Si el puntero es nulo no hay nada que liberar
+    if(ptr == NULL)
+    {
+        return;
+    }
+
+    //Para recuperar la información de la cabecera (del heap)
+    block_meta *actual = (block_meta*)ptr-1;
+    //Validación del número mágico
+    if(actual->magic != 0x12345678)
+    {
+        return;
+    }
+
+    //Block_meta auxiliar para no perder la información del bloque actual
+    block_meta *aux = actual->next;
+    //Nuevo tamaño para el bloque que se libera (por si hay otros bloques libres)
+    size_t new_size = actual->size;
+    
+    //Marcar el bloque como libre
+    actual->free = 1;
+    actual->magic = 0x12345678;
+
+    //Fusionar bloques (por si hay más de 1 bloque libre)
+    while(aux != NULL && aux->free == 1)
+    {
+        new_size += (aux->size + META_SIZE);
+
+        aux->magic = 0;
+        aux->size = 0;
+
+        aux = aux->next;
+        actual->next = aux;
+    }
+    actual->size = new_size;
 }
 
 void *my_calloc(size_t nmemb, size_t size) {
